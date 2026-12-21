@@ -533,6 +533,22 @@ local function place_quad(img, w, h, x, y, col, a)
     img:SetClickable(false)
 end
 
+-- The white.tex quad is stretched to the size of whatever texture it replaces,
+-- so a chrome quad only matches its logical box as long as the widget scale is
+-- 1:1. Widgets that are scaled down afterwards (the stock carny buttons inside
+-- Menu items get SetScale(0.7)) would otherwise draw oversized plates that
+-- overlap their neighbours; mg_quad_scale lets those call sites shrink the
+-- quad back so the visible box always equals the layout slot.
+function Image:SetMgQuadScale(sx, sy)
+    self.mg_quad_sx = sx or 1
+    self.mg_quad_sy = sy or sx or 1
+    if self.inst and self.inst.ImageWidget and self.mg_cur_kind ~= nil then
+        self.mg_decor_key = nil
+        apply_display(self, self.mg_cur_atlas or self.mg_base_atlas,
+                      self.mg_cur_tex or self.mg_base_tex)
+    end
+end
+
 local function update_decor(self, w, h)
     w, h = w or 40, h or 20
     local kind = self.mg_cur_kind
@@ -541,6 +557,13 @@ local function update_decor(self, w, h)
         .. math.floor(w + 0.5) .. "x" .. math.floor(h + 0.5)
     if self.mg_decor_key == key then return end
     self.mg_decor_key = key
+
+    -- Scaled quads: the outline/bar children live in unscaled image space, so
+    -- they must be compensated by the inverse quad scale to stay hairlines.
+    local qsx = self.mg_quad_sx or 1
+    local qsy = self.mg_quad_sy or qsx
+    local csx = 1 / qsx
+    local csy = 1 / qsy
 
     local frame_col = (kind == "chrome") and FRAME_ROLES[role] or nil
     local show_bar = (kind == "chrome") and BAR_ROLES[role] or false
@@ -555,10 +578,10 @@ local function update_decor(self, w, h)
         end
         local col = decor_color(frame_col)
         local e = self.mg_edges
-        place_quad(e[1], w, 1, 0, h * 0.5 - 0.5, col)
-        place_quad(e[2], w, 1, 0, -h * 0.5 + 0.5, col)
-        place_quad(e[3], 1, h, -w * 0.5 + 0.5, 0, col)
-        place_quad(e[4], 1, h, w * 0.5 - 0.5, 0, col)
+        place_quad(e[1], w * csx, 1 * csy, 0, (h - 1) * 0.5, col)
+        place_quad(e[2], w * csx, 1 * csy, 0, -(h - 1) * 0.5, col)
+        place_quad(e[3], 1 * csx, h * csy, -(w - 1) * 0.5, 0, col)
+        place_quad(e[4], 1 * csx, h * csy, (w - 1) * 0.5, 0, col)
         for i = 1, 4 do e[i]:Show() end
     elseif self.mg_edges then
         for i = 1, 4 do self.mg_edges[i]:Hide() end
@@ -568,8 +591,10 @@ local function update_decor(self, w, h)
         if not self.mg_bar then
             self.mg_bar = self:AddChild(Image("images/ui.xml", "white.tex"))
         end
-        -- 5 native px reads as ~3 px on the 0.6-scaled menu rows.
-        place_quad(self.mg_bar, 5, math.max(1, h - 10), -w * 0.5 + 2.5, 0, C.accent)
+        -- 5 native px reads as ~3 px on the 0.6-scaled menu rows; keep the bar
+        -- at a constant screen thickness under quad scaling as well.
+        place_quad(self.mg_bar, 5 * csx, math.max(1, h - 10) * csy, 0, 0, C.accent)
+        self.mg_bar:SetPosition(-w * 0.5 + 2.5 * csx, 0, 0)
         self.mg_bar:Show()
     elseif self.mg_bar then
         self.mg_bar:Hide()
@@ -602,7 +627,8 @@ local function apply_display(self, atlas, tex, default_tex)
     end
 
     -- Read original region metrics first, then replace the picture with a flat
-    -- coloured quad of the same size.
+    -- coloured quad of the same size (optionally shrunk via SetMgQuadScale so
+    -- widgets that are scaled down by their parent keep a correct footprint).
     iw:SetTexture(atlas, tex, default_tex)
     local w, h = iw:GetSize()
     iw:SetTexture(UI_ATLAS_RESOLVED, WHITE_TEX)
@@ -610,7 +636,9 @@ local function apply_display(self, atlas, tex, default_tex)
     if info.kind == "thinline" and h > 2 then
         h = 2
     end
-    iw:SetSize(w, h)
+    local qsx = self.mg_quad_sx or 1
+    local qsy = self.mg_quad_sy or qsx
+    iw:SetSize(w * qsx, h * qsy)
 
     if info.kind == "chrome" or info.kind == "thinline" then
         local role = R[info.role] or C.panel
