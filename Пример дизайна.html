@@ -1,0 +1,816 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Настройки — исправленный экран</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    color-scheme: dark;
+    --bg:         #0A0D10;
+    --surface:    #151A1F;
+    --surface-2:  #1B2228;
+    --inset:      #11161A;
+    --ink:        #F3F5F7;
+    --ink-soft:   #C6CED6;
+    --muted:      #8B95A1;
+    --muted-2:    #5E6873;
+    --line:       #252D35;
+    --line-soft:  #1E262D;
+    --accent:     #3DDC97;
+    --accent-2:   #2CC584;
+    --accent-ink: #04150C;
+    --accent-soft:rgba(61,220,151,.14);
+    --ease: cubic-bezier(.22,1,.36,1);
+  }
+
+  *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  button{font-family:inherit}
+  :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  ::selection{background:var(--accent);color:var(--accent-ink)}
+
+  body{
+    font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
+    background:
+      radial-gradient(800px 500px at 85% -10%, rgba(61,220,151,.09), transparent 60%),
+      radial-gradient(600px 400px at 0% 100%, rgba(61,220,151,.05), transparent 60%),
+      var(--bg);
+    color:var(--ink);
+    font-size:14px;
+    line-height:1.45;
+    -webkit-font-smoothing:antialiased;
+    min-height:100vh;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:24px;
+  }
+
+  .window{
+    width:min(1120px,100%);
+    height:min(780px,calc(100vh - 48px));
+    background:var(--surface);
+    border:1px solid var(--line);
+    border-radius:20px;
+    box-shadow:0 50px 120px -40px rgba(0,0,0,.9);
+    display:flex;
+    flex-direction:column;
+    overflow:hidden;
+  }
+
+  /* ---------- Шапка ---------- */
+  .win-head{
+    flex:none;
+    height:56px;
+    padding:0 20px;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    border-bottom:1px solid var(--line-soft);
+    background:rgba(21,26,31,.92);
+  }
+  .win-title{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    font-size:15px;
+    font-weight:600;
+  }
+  .mark{
+    width:10px;height:10px;border-radius:3px;
+    background:var(--accent);
+    box-shadow:0 0 0 4px var(--accent-soft);
+  }
+  .win-sep{color:var(--muted-2);font-weight:400}
+  .win-sub{color:var(--muted);font-weight:500}
+  .kbd{
+    font-size:11px;
+    color:var(--muted);
+    border:1px solid var(--line);
+    border-radius:6px;
+    padding:3px 7px;
+    background:var(--inset);
+    letter-spacing:.04em;
+  }
+
+  /* ---------- Тело ---------- */
+  .win-body{
+    flex:1;
+    display:flex;
+    min-height:0;
+  }
+
+  /* ---------- Сайдбар ---------- */
+  .side{
+    width:208px;
+    flex:none;
+    background:var(--inset);
+    border-right:1px solid var(--line-soft);
+    padding:14px 10px;
+    display:flex;
+    flex-direction:column;
+    gap:2px;
+  }
+  .side-label{
+    font-size:10.5px;
+    letter-spacing:.16em;
+    text-transform:uppercase;
+    color:var(--muted-2);
+    font-weight:600;
+    padding:6px 10px 8px;
+  }
+  .side-item{
+    position:relative;
+    height:38px;
+    padding:0 12px;
+    border:none;
+    border-radius:9px;
+    background:transparent;
+    color:var(--ink-soft);
+    font-size:13.5px;
+    font-weight:450;
+    text-align:left;
+    cursor:pointer;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    transition:background .16s ease, color .16s ease;
+  }
+  .side-item:hover{background:var(--surface-2);color:var(--ink)}
+  .side-item.is-active{
+    background:var(--surface-2);
+    color:var(--ink);
+    font-weight:600;
+  }
+  .side-item.is-active::before{
+    content:"";
+    position:absolute;
+    left:0;top:9px;bottom:9px;
+    width:3px;
+    border-radius:3px;
+    background:var(--accent);
+  }
+  .side-count{
+    font-size:11px;
+    font-weight:600;
+    color:var(--accent-ink);
+    background:var(--accent);
+    min-width:18px;height:18px;
+    padding:0 5px;
+    border-radius:999px;
+    display:none;
+    place-items:center;
+  }
+  .side-count.has{display:grid}
+
+  /* ---------- Контент ---------- */
+  .content{
+    flex:1;
+    min-width:0;
+    overflow-y:auto;
+    padding:20px 24px 24px;
+    scrollbar-width:thin;
+    scrollbar-color:var(--line) transparent;
+  }
+  .content::-webkit-scrollbar{width:9px}
+  .content::-webkit-scrollbar-thumb{
+    background:var(--line);
+    border-radius:999px;
+    border:2px solid var(--surface);
+  }
+
+  /* ---------- Группы ---------- */
+  .section{margin-bottom:20px}
+  .section:last-child{margin-bottom:4px}
+  .section-title{
+    font-size:11px;
+    letter-spacing:.15em;
+    text-transform:uppercase;
+    color:#6B7681;
+    font-weight:600;
+    margin:0 0 8px 2px;
+  }
+
+  .grid{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:1px;
+    background:var(--line-soft);
+    border:1px solid var(--line-soft);
+    border-radius:14px;
+    overflow:hidden;
+  }
+
+  .row{
+    background:var(--surface);
+    min-height:46px;
+    padding:8px 12px 8px 14px;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:14px;
+    position:relative;
+    transition:background .15s ease;
+  }
+  .row:hover{background:#181E24}
+  .row:focus-within{background:rgba(61,220,151,.06)}
+  .row:focus-within::before{
+    content:"";
+    position:absolute;
+    left:0;top:8px;bottom:8px;
+    width:3px;
+    border-radius:3px;
+    background:var(--accent);
+  }
+
+  .row-label{
+    display:flex;
+    align-items:center;
+    gap:7px;
+    font-size:13.5px;
+    color:#E4E9ED;
+    font-weight:450;
+    min-width:0;
+  }
+  .row-label span{
+    overflow:hidden;
+    text-overflow:ellipsis;
+    white-space:nowrap;
+  }
+
+  .dot{
+    width:6px;height:6px;
+    border-radius:50%;
+    background:var(--accent);
+    box-shadow:0 0 0 3px var(--accent-soft);
+    flex:none;
+    display:none;
+  }
+  .row.is-changed .dot{display:block}
+
+  /* ---------- Контролы < значение > ---------- */
+  .selector{
+    display:inline-flex;
+    align-items:center;
+    gap:2px;
+    background:var(--inset);
+    border:1px solid var(--line);
+    border-radius:9px;
+    padding:2px;
+    flex:none;
+    transition:border-color .15s ease;
+  }
+  .selector:hover{border-color:rgba(61,220,151,.35)}
+
+  .arrow{
+    width:24px;height:26px;
+    border:none;
+    border-radius:6px;
+    background:transparent;
+    color:var(--muted);
+    cursor:pointer;
+    display:grid;
+    place-items:center;
+    padding:0;
+    transition:background .15s ease, color .15s ease;
+  }
+  .arrow:hover{
+    background:rgba(61,220,151,.14);
+    color:var(--accent);
+  }
+  .arrow svg{width:13px;height:13px}
+
+  .sel-val{
+    min-width:112px;
+    max-width:150px;
+    text-align:center;
+    font-size:13px;
+    font-weight:500;
+    color:var(--ink);
+    padding:0 6px;
+    white-space:nowrap;
+    overflow:hidden;
+    text-overflow:ellipsis;
+    font-variant-numeric:tabular-nums;
+  }
+
+  /* Тумблер для булевых значений */
+  .toggle-wrap{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    flex:none;
+  }
+  .toggle-text{
+    font-size:12.5px;
+    color:var(--muted);
+    min-width:64px;
+    text-align:right;
+  }
+  .toggle{
+    width:40px;height:22px;
+    border-radius:999px;
+    border:none;
+    background:var(--line);
+    position:relative;
+    cursor:pointer;
+    padding:0;
+    flex:none;
+    transition:background .2s ease;
+  }
+  .toggle .knob{
+    position:absolute;
+    top:3px;left:3px;
+    width:16px;height:16px;
+    border-radius:50%;
+    background:var(--ink-soft);
+    transition:transform .2s var(--ease), background .2s ease;
+  }
+  .toggle.is-on{background:var(--accent)}
+  .toggle.is-on .knob{
+    transform:translateX(18px);
+    background:var(--accent-ink);
+  }
+
+  /* Компактный степпер для чисел */
+  .stepper-val{
+    min-width:44px;
+    text-align:center;
+    font-size:13px;
+    font-weight:500;
+    color:var(--ink);
+    font-variant-numeric:tabular-nums;
+  }
+
+  /* ---------- Футер ---------- */
+  .win-foot{
+    flex:none;
+    height:60px;
+    padding:0 20px;
+    border-top:1px solid var(--line-soft);
+    background:var(--inset);
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:16px;
+  }
+  .foot-status{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    font-size:12.5px;
+    color:var(--muted);
+  }
+  .pulse{
+    width:6px;height:6px;border-radius:50%;
+    background:var(--accent);
+    box-shadow:0 0 0 3px var(--accent-soft);
+    display:none;
+  }
+  .pulse.on{display:block}
+
+  .foot-actions{display:flex;gap:10px}
+
+  .btn{
+    height:36px;
+    padding:0 18px;
+    border-radius:9px;
+    font-size:13px;
+    font-weight:550;
+    cursor:pointer;
+    border:1px solid transparent;
+    transition:all .16s ease;
+  }
+  .btn-ghost{
+    background:transparent;
+    border-color:var(--line);
+    color:var(--ink-soft);
+  }
+  .btn-ghost:hover{
+    border-color:#3A444E;
+    color:var(--ink);
+    background:rgba(255,255,255,.03);
+  }
+  .btn-primary{
+    background:var(--accent);
+    color:var(--accent-ink);
+    box-shadow:0 8px 22px -10px rgba(61,220,151,.65);
+  }
+  .btn-primary:hover:not(:disabled){
+    background:var(--accent-2);
+    transform:translateY(-1px);
+  }
+  .btn-primary:disabled{
+    background:var(--line-soft);
+    color:var(--muted-2);
+    box-shadow:none;
+    cursor:not-allowed;
+  }
+
+  /* ---------- Адаптив ---------- */
+  @media (max-width:920px){
+    .grid{grid-template-columns:1fr}
+    .side{width:170px}
+    .sel-val{min-width:96px}
+  }
+  @media (max-width:680px){
+    body{padding:0}
+    .window{height:100vh;border-radius:0;border:none}
+    .win-body{flex-direction:column}
+    .side{
+      width:100%;
+      flex-direction:row;
+      overflow-x:auto;
+      border-right:none;
+      border-bottom:1px solid var(--line-soft);
+      padding:8px 10px;
+    }
+    .side-label{display:none}
+    .side-item{flex:none;height:34px}
+    .side-item.is-active::before{display:none}
+    .content{padding:14px}
+  }
+</style>
+</head>
+<body>
+
+<div class="window">
+
+  <!-- ШАПКА -->
+  <header class="win-head">
+    <div class="win-title">
+      <span class="mark"></span>
+      Настройки
+      <span class="win-sep">/</span>
+      <span class="win-sub">Общие</span>
+    </div>
+    <span class="kbd">Esc</span>
+  </header>
+
+  <div class="win-body">
+
+    <!-- САЙДБАР (исправлено наложение) -->
+    <aside class="side">
+      <div class="side-label">Разделы</div>
+      <button class="side-item is-active" type="button" data-tab="general">
+        Настройки <span class="side-count" id="count-general"></span>
+      </button>
+      <button class="side-item" type="button" data-tab="graphics">
+        Графика <span class="side-count" id="count-graphics"></span>
+      </button>
+      <button class="side-item" type="button" data-tab="advanced">
+        Расширенные <span class="side-count" id="count-advanced"></span>
+      </button>
+      <button class="side-item" type="button" data-tab="controls">
+        Управление <span class="side-count" id="count-controls"></span>
+      </button>
+    </aside>
+
+    <!-- КОНТЕНТ -->
+    <main class="content">
+
+      <!-- Ввод и звук -->
+      <div class="section">
+        <div class="section-title">Ввод и звук</div>
+        <div class="grid">
+          <div class="row" data-key="input-device">
+            <div class="row-label"><span>Устройство ввода:</span><i class="dot"></i></div>
+            <div class="selector" data-options="Клавиатура и мышь|Геймпад|Гибрид" data-index="0">
+              <button class="arrow" type="button" data-dir="-1" aria-label="Назад"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button>
+              <span class="sel-val">Клавиатура и мышь</span>
+              <button class="arrow" type="button" data-dir="1" aria-label="Вперёд"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></button>
+            </div>
+          </div>
+
+          <div class="row" data-key="vibration">
+            <div class="row-label"><span>Вибрация:</span><i class="dot"></i></div>
+            <div class="toggle-wrap">
+              <span class="toggle-text">Отключено</span>
+              <button class="toggle" type="button" role="switch" aria-checked="false"><span class="knob"></span></button>
+            </div>
+          </div>
+
+          <div class="row" data-key="sfx">
+            <div class="row-label"><span>Звуковые эффекты:</span><i class="dot"></i></div>
+            <div class="selector" data-type="number" data-min="0" data-max="10" data-value="6">
+              <button class="arrow" type="button" data-dir="-1" aria-label="Меньше"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button>
+              <span class="sel-val">6</span>
+              <button class="arrow" type="button" data-dir="1" aria-label="Больше"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></button>
+            </div>
+          </div>
+
+          <div class="row" data-key="music">
+            <div class="row-label"><span>Громкость музыки:</span><i class="dot"></i></div>
+            <div class="selector" data-type="number" data-min="0" data-max="10" data-value="1">
+              <button class="arrow" type="button" data-dir="-1" aria-label="Меньше"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button>
+              <span class="sel-val">1</span>
+              <button class="arrow" type="button" data-dir="1" aria-label="Больше"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></button>
+            </div>
+          </div>
+
+          <div class="row" data-key="ambient">
+            <div class="row-label"><span>Звуки окружения:</span><i class="dot"></i></div>
+            <div class="selector" data-type="number" data-min="0" data-max="10" data-value="7">
+              <button class="arrow" type="button" data-dir="-1" aria-label="Меньше"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button>
+              <span class="sel-val">7</span>
+              <button class="arrow" type="button" data-dir="1" aria-label="Больше"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Интерфейс -->
+      <div class="section">
+        <div class="section-title">Интерфейс</div>
+        <div class="grid">
+          <div class="row" data-key="ui-size">
+            <div class="row-label"><span>Размер интерфейса:</span><i class="dot"></i></div>
+            <div class="selector" data-type="number" data-min="1" data-max="10" data-value="5">
+              <button class="arrow" type="button" data-dir="-1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button>
+              <span class="sel-val">5</span>
+              <button class="arrow" type="button" data-dir="1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></button>
+            </div>
+          </div>
+
+          <div class="row" data-key="craft-size">
+            <div class="row-label"><span>Размер меню крафта:</span><i class="dot"></i></div>
+            <div class="selector" data-type="number" data-min="1" data-max="10" data-value="5">
+              <button class="arrow" type="button" data-dir="-1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button>
+              <span class="sel-val">5</span>
+              <button class="arrow" type="button" data-dir="1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></button>
+            </div>
+          </div>
+
+          <div class="row" data-key="tutorials">
+            <div class="row-label"><span>Обучающие советы:</span><i class="dot"></i></div>
+            <div class="selector" data-options="Все|Только новые|Скрыть" data-index="0">
+              <button class="arrow" type="button" data-dir="-1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button>
+              <span class="sel-val">Все</span>
+              <button class="arrow" type="button" data-dir="1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></button>
+            </div>
+          </div>
+
+          <div class="row" data-key="autologin">
+            <div class="row-label"><span>Автовход:</span><i class="dot"></i></div>
+            <div class="toggle-wrap">
+              <span class="toggle-text">Включено</span>
+              <button class="toggle is-on" type="button" role="switch" aria-checked="true"><span class="knob"></span></button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Приватность и поведение -->
+      <div class="section">
+        <div class="section-title">Поведение и приватность</div>
+        <div class="grid">
+          <div class="row" data-key="show-passwords">
+            <div class="row-label"><span>Показывать пароли:</span><i class="dot"></i></div>
+            <div class="toggle-wrap">
+              <span class="toggle-text">Отключено</span>
+              <button class="toggle" type="button" role="switch" aria-checked="false"><span class="knob"></span></button>
+            </div>
+          </div>
+
+          <div class="row" data-key="sea-camera">
+            <div class="row-label"><span>Морская камера:</span><i class="dot"></i></div>
+            <div class="toggle-wrap">
+              <span class="toggle-text">Включено</span>
+              <button class="toggle is-on" type="button" role="switch" aria-checked="true"><span class="knob"></span></button>
+            </div>
+          </div>
+
+          <div class="row" data-key="backpack-pos">
+            <div class="row-label"><span>Положение рюкзака:</span><i class="dot"></i></div>
+            <div class="selector" data-options="Отдельное|Совмещённое|Скрыто" data-index="0">
+              <button class="arrow" type="button" data-dir="-1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button>
+              <span class="sel-val">Отдельное</span>
+              <button class="arrow" type="button" data-dir="1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></button>
+            </div>
+          </div>
+
+          <div class="row" data-key="steam-filter">
+            <div class="row-label"><span>Фильтр чата Steam:</span><i class="dot"></i></div>
+            <div class="toggle-wrap">
+              <span class="toggle-text">Включено</span>
+              <button class="toggle is-on" type="button" role="switch" aria-checked="true"><span class="knob"></span></button>
+            </div>
+          </div>
+
+          <div class="row" data-key="server-filter">
+            <div class="row-label"><span>Фильтрация серверов:</span><i class="dot"></i></div>
+            <div class="toggle-wrap">
+              <span class="toggle-text">Включено</span>
+              <button class="toggle is-on" type="button" role="switch" aria-checked="true"><span class="knob"></span></button>
+            </div>
+          </div>
+
+          <div class="row" data-key="target-lock">
+            <div class="row-label"><span>Захват цели:</span><i class="dot"></i></div>
+            <div class="toggle-wrap">
+              <span class="toggle-text">Включено</span>
+              <button class="toggle is-on" type="button" role="switch" aria-checked="true"><span class="knob"></span></button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Геймплей и крафт -->
+      <div class="section">
+        <div class="section-title">Геймплей и крафт</div>
+        <div class="grid">
+          <div class="row" data-key="autopause">
+            <div class="row-label"><span>Автопауза:</span><i class="dot"></i></div>
+            <div class="toggle-wrap">
+              <span class="toggle-text">Включено</span>
+              <button class="toggle is-on" type="button" role="switch" aria-checked="true"><span class="knob"></span></button>
+            </div>
+          </div>
+
+          <div class="row" data-key="autopause-craft">
+            <div class="row-label"><span>Автопауза при крафте:</span><i class="dot"></i></div>
+            <div class="toggle-wrap">
+              <span class="toggle-text">Отключено</span>
+              <button class="toggle" type="button" role="switch" aria-checked="false"><span class="knob"></span></button>
+            </div>
+          </div>
+
+          <div class="row" data-key="pinned-recipes">
+            <div class="row-label"><span>Закреплённые рецепты:</span><i class="dot"></i></div>
+            <div class="selector" data-type="number" data-min="0" data-max="9" data-value="3">
+              <button class="arrow" type="button" data-dir="-1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button>
+              <span class="sel-val">3</span>
+              <button class="arrow" type="button" data-dir="1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></button>
+            </div>
+          </div>
+
+          <div class="row" data-key="handbook-hints">
+            <div class="row-label"><span>Подсказки справочника:</span><i class="dot"></i></div>
+            <div class="toggle-wrap">
+              <span class="toggle-text">Включено</span>
+              <button class="toggle is-on" type="button" role="switch" aria-checked="true"><span class="knob"></span></button>
+            </div>
+          </div>
+
+          <div class="row" data-key="crash-reports">
+            <div class="row-label"><span>Сообщения о сбоях:</span><i class="dot"></i></div>
+            <div class="toggle-wrap">
+              <span class="toggle-text">Включено</span>
+              <button class="toggle is-on" type="button" role="switch" aria-checked="true"><span class="knob"></span></button>
+            </div>
+          </div>
+
+          <div class="row" data-key="data-collection">
+            <div class="row-label"><span>Сбор данных:</span><i class="dot"></i></div>
+            <div class="toggle-wrap">
+              <span class="toggle-text">Отключено</span>
+              <button class="toggle" type="button" role="switch" aria-checked="false"><span class="knob"></span></button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </main>
+  </div>
+
+  <!-- ФУТЕР -->
+  <footer class="win-foot">
+    <div class="foot-status">
+      <span class="pulse" id="pulse"></span>
+      <span id="status-text">Изменений нет</span>
+    </div>
+    <div class="foot-actions">
+      <button class="btn btn-ghost" id="reset-btn" type="button">Сбросить</button>
+      <button class="btn btn-primary" id="apply-btn" type="button" disabled>Применить</button>
+    </div>
+  </footer>
+
+</div>
+
+<script>
+  const changed = new Set();
+  const applyBtn = document.getElementById('apply-btn');
+  const resetBtn = document.getElementById('reset-btn');
+  const statusText = document.getElementById('status-text');
+  const pulse = document.getElementById('pulse');
+
+  function plural(n){
+    const n10 = n % 10, n100 = n % 100;
+    if (n10 === 1 && n100 !== 11) return 'настройка';
+    if (n10 >= 2 && n10 <= 4 && (n100 < 10 || n100 >= 20)) return 'настройки';
+    return 'настроек';
+  }
+
+  function sync(){
+    const n = changed.size;
+    applyBtn.disabled = n === 0;
+    statusText.textContent = n === 0 ? 'Изменений нет' : `${n} ${plural(n)} изменено`;
+    pulse.classList.toggle('on', n > 0);
+    document.querySelectorAll('.side-item').forEach((btn) => {
+      const c = btn.querySelector('.side-count');
+      c.textContent = n;
+      c.classList.toggle('has', n > 0);
+    });
+  }
+
+  function mark(row){
+    if (!row) return;
+    changed.add(row.dataset.key);
+    row.classList.add('is-changed');
+    sync();
+  }
+
+  /* Селекторы < значение > */
+  document.querySelectorAll('.selector').forEach((sel) => {
+    const valEl = sel.querySelector('.sel-val');
+
+    sel.querySelectorAll('.arrow').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const dir = +btn.dataset.dir;
+
+        if (sel.dataset.type === 'number'){
+          const min = +sel.dataset.min;
+          const max = +sel.dataset.max;
+          let v = +valEl.textContent + dir;
+          v = Math.max(min, Math.min(max, v));
+          valEl.textContent = v;
+        } else {
+          const opts = sel.dataset.options.split('|');
+          let idx = +sel.dataset.index || 0;
+          idx = (idx + dir + opts.length) % opts.length;
+          sel.dataset.index = idx;
+          valEl.textContent = opts[idx];
+        }
+
+        mark(sel.closest('.row'));
+      });
+    });
+  });
+
+  /* Тумблеры */
+  document.querySelectorAll('.toggle').forEach((toggle) => {
+    toggle.addEventListener('click', () => {
+      const on = !toggle.classList.contains('is-on');
+      toggle.classList.toggle('is-on', on);
+      toggle.setAttribute('aria-checked', on);
+
+      const text = toggle.closest('.toggle-wrap').querySelector('.toggle-text');
+      if (text) text.textContent = on ? 'Включено' : 'Отключено';
+
+      mark(toggle.closest('.row'));
+    });
+  });
+
+  /* Сброс */
+  function resetAll(){
+    document.querySelectorAll('.toggle').forEach((t) => {
+      // оставляем исходное состояние по первому рендеру
+      if (!t.dataset.init) t.dataset.init = t.classList.contains('is-on') ? '1' : '0';
+      const on = t.dataset.init === '1';
+      t.classList.toggle('is-on', on);
+      t.setAttribute('aria-checked', on);
+      const text = t.closest('.toggle-wrap').querySelector('.toggle-text');
+      if (text) text.textContent = on ? 'Включено' : 'Отключено';
+    });
+
+    document.querySelectorAll('.selector').forEach((sel) => {
+      if (!sel.dataset.initVal){
+        sel.dataset.initVal = sel.querySelector('.sel-val').textContent;
+      }
+      sel.querySelector('.sel-val').textContent = sel.dataset.initVal;
+      if (sel.dataset.options){
+        const opts = sel.dataset.options.split('|');
+        sel.dataset.index = Math.max(0, opts.indexOf(sel.dataset.initVal));
+      }
+    });
+
+    changed.clear();
+    document.querySelectorAll('.row.is-changed').forEach((r) => r.classList.remove('is-changed'));
+    sync();
+  }
+
+  resetBtn.addEventListener('click', resetAll);
+
+  applyBtn.addEventListener('click', () => {
+    changed.clear();
+    document.querySelectorAll('.row.is-changed').forEach((r) => r.classList.remove('is-changed'));
+    sync();
+  });
+
+  /* Активный пункт сайдбара (визуально) */
+  document.querySelectorAll('.side-item').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.side-item').forEach((b) => b.classList.remove('is-active'));
+      btn.classList.add('is-active');
+    });
+  });
+
+  sync();
+</script>
+
+</body>
+</html>
