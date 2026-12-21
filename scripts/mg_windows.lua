@@ -68,6 +68,7 @@ end
 local ok, TEMPLATES = GLOBAL.pcall(GLOBAL.require, "widgets/redux/templates")
 if ok and type(TEMPLATES) == "table" then
     MG.TEMPLATES = TEMPLATES
+    MG.templates_list = { TEMPLATES }
 
     if not MG.window_templates_wrapped then
         MG.window_templates_wrapped = true
@@ -100,6 +101,169 @@ if ok and type(TEMPLATES) == "table" then
     end
 else
     print("[monogreen_ui] ERROR: could not load widgets/redux/templates for window wrappers")
+end
+
+-- Some other mods replace the whole widgets/redux/templates module table in
+-- package.loaded (and therefore require() returns a fresh table). Keep a list
+-- of every templates table we have ever seen so the per-screen patches can be
+-- applied to all of them.
+do
+    local ok_pkg, pkg = GLOBAL.pcall(GLOBAL.require, "package")
+    if ok_pkg and type(pkg) == "table" and type(pkg.loaded) == "table" then
+        local orig_require = GLOBAL.require
+        GLOBAL.require = function(name, ...)
+            local r = orig_require(name, ...)
+            if name == "widgets/redux/templates" and type(r) == "table" then
+                local seen = false
+                for _, t in ipairs(MG.templates_list or {}) do
+                    if t == r then seen = true break end
+                end
+                if not seen then
+                    MG.templates_list[#MG.templates_list + 1] = r
+                    MG.on_templates_table(r)
+                end
+            end
+            return r
+        end
+    end
+end
+
+-- ---------------------------------------------------------------------------
+-- Dialog chrome: header strip, footer strip, flat panel border.
+--
+-- The stock dialog crowns / feet are re-coloured by the Image classifier, but
+-- they carry no separation lines, so a long option list visually bleeds into
+-- the title and the buttons run into the panel edge. For every Curly/Rectangle
+-- window we add:
+--   * a hairline under the header (title crown),
+--   * a hairline above the footer (bottom crown) plus a soft inset fill behind
+--     the button row -- mirroring the reference design's .win-head/.win-foot,
+--   * a 1 px outline around the whole panel.
+-- All decorations live inside the window root, so they follow its position,
+-- scale and visibility automatically.
+-- ---------------------------------------------------------------------------
+local WHITE_ATLAS = "images/ui.xml"
+local WHITE = "white.tex"
+
+local function rect(parent, x, y, w, h, col, a)
+    local img = parent:AddChild(Image(WHITE_ATLAS, WHITE))
+    img:SetSize(math.max(1, w), math.max(1, h))
+    img:SetPosition(x, y, 0)
+    img:SetTint(col[1], col[2], col[3], a or col[4] or 1)
+    img:SetClickable(false)
+    return img
+end
+
+local C = MG.C
+
+-- The stock crown images are 9-slice quads; Widget:GetHeight() returns the
+-- scaled region height, which is what we need to place the separator lines.
+local function widget_height(w, fallback)
+    if w ~= nil and type(w.GetHeight) == "function" then
+        local ok, h = GLOBAL.pcall(w.GetHeight, w)
+        if ok and type(h) == "number" and h > 0 then
+            return h
+        end
+    end
+    return fallback
+end
+
+function MG.decorate_window(win)
+    if win == nil or win.mg_decorated then return end
+    win.mg_decorated = true
+
+    local root = win.root or win
+    local w = win.sizeX or 500
+    local h = win.sizeY or 400
+
+    -- Panel outline (drawn over the flat background quad).
+    local frame = Widget("mg_frame")
+    frame:SetClickable(false)
+    root:AddChild(frame)
+    rect(frame, 0, h * 0.5 - 0.5, w, 1, C.line)          -- top
+    rect(frame, 0, -h * 0.5 + 0.5, w, 1, C.line)         -- bottom
+    rect(frame, -w * 0.5 + 0.5, 0, 1, h, C.line)         -- left
+    rect(frame, w * 0.5 - 0.5, 0, 1, h, C.line)          -- right
+
+    local head = win.top_crown ~= nil and win.top_crown
+                 or (win.GetTopCrown ~= nil and win:GetTopCrown()) or nil
+    if head ~= nil then
+        -- Header divider sits at the bottom edge of the title crown; the crown
+        -- itself spans [top-hc*0.5, top+hc*0.5].
+        local hc = widget_height(head.image, 76)
+        rect(root, 0, h * 0.5 - hc * 0.5, w - 2, 1, C.line_soft)
+        if head.title ~= nil then
+            head.title:SetColour(C.text)
+        end
+    end
+
+    local foot = win.bottom_crown ~= nil and win.bottom_crown
+                 or (win.GetBottomCrown ~= nil and win:GetBottomCrown()) or nil
+    if foot ~= nil then
+        local fc = widget_height(foot.image, 80)
+        local y0 = -h * 0.5 + fc * 0.5
+        -- Soft inset band behind the button row + separator above it.
+        rect(root, 0, y0 - fc * 0.5, w - 2, fc, C.panel, 0.75)
+        rect(root, 0, y0, w - 2, 1, C.line_soft)
+    end
+end
+
+-- Wrap the template factories on every known templates table.
+function MG.on_templates_table(T)
+    if T == nil or T.mg_decor_wrapped then return end
+    T.mg_decor_wrapped = true
+
+    local ok_req, WindowClass = GLOBAL.pcall(GLOBAL.require, "widgets/redux/window")
+    local decorate_all = function(win)
+        MG.decorate_window(win)
+        -- CurlyWindow builds an inner RectangleWindow for its body.
+        if win ~= nil and win.rect ~= nil then
+            MG.decorate_window(win.rect)
+        end
+    end
+
+    if type(T.CurlyWindow) == "function" and not T.CurlyWindow.mg_decor then
+        local prev = T.CurlyWindow
+        T.CurlyWindow = function(...)
+            local win = prev(...)
+            GLOBAL.pcall(decorate_all, win)
+            return win
+        end
+        T.CurlyWindow.mg_decor = true
+    end
+    if type(T.RectangleWindow) == "function" and not T.RectangleWindow.mg_decor then
+        local prev = T.RectangleWindow
+        T.RectangleWindow = function(...)
+            local win = prev(...)
+            GLOBAL.pcall(decorate_all, win)
+            return win
+        end
+        T.RectangleWindow.mg_decor = true
+    end
+
+    -- Fallback for windows created through paths that bypass the factories
+    -- above (e.g. the class constructed directly): patch the widget classes.
+    if ok_req and type(WindowClass) == "table" and not WindowClass.mg_decor_post then
+        WindowClass.mg_decor_post = true
+        AddClassPostConstruct("widgets/redux/window", function(self)
+            -- sizeX/sizeY are set in the constructor before post-construct.
+            GLOBAL.pcall(function() MG.schedule_window_decor(self) end)
+        end)
+    end
+end
+
+MG.on_templates_table(TEMPLATES)
+
+-- Decorating needs the final layout; a one-frame delay keeps crowns/sizes
+-- settled and is cheap.
+function MG.schedule_window_decor(win)
+    if win == nil or win.mg_decor_scheduled or win.mg_decorated then return end
+    win.mg_decor_scheduled = true
+    if win.DoTaskInTime ~= nil then
+        win:DoTaskInTime(0, function() MG.decorate_window(win) end)
+    else
+        MG.decorate_window(win)
+    end
 end
 
 print("[monogreen_ui] windows loaded")
